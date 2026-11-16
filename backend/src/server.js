@@ -1,5 +1,6 @@
 const express = require("express");  //import express
 const stockRoutes = require("./routes/stockRoutes");
+const logger = require("./middleware/logger");  //import logger middleware
 
 const app = express();     // Create an Express application
 
@@ -9,6 +10,9 @@ const PORT = 3000;    //Define the port
 // app.get("/", (req, res) => {               //Create an API route
 //   res.send("Welcome to StockSense AI Backend successfully!");
 // });
+
+app.use(logger);  // Use the logger middleware for all routes
+app.use(express.json()); //parses json request bodies
 
 // Start server
 app.listen(PORT, () => {                      //This starts our Express server.
