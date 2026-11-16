@@ -48,4 +48,32 @@ router.get("/:symbol", (req, res) => {
   });
 });
 
+//middleware to 
+// Add a new stock
+router.post("/", (req, res) => {
+  const { symbol, companyName, price } = req.body;
+
+  // Basic validation
+  if (!symbol || !companyName || price === undefined) {
+    return res.status(400).json({
+      status: "error",
+      message: "Please provide symbol, companyName and price"
+    });
+  }
+
+  const newStock = {
+    symbol: symbol.toUpperCase(),
+    companyName,
+    price
+  };
+
+  stocks.push(newStock);
+
+  res.status(201).json({
+    status: "success",
+    message: "Stock added successfully",
+    data: newStock
+  });
+});
+
 module.exports = router;
