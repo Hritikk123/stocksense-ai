@@ -1,6 +1,8 @@
 const express = require("express");  //import express
 const stockRoutes = require("./routes/stockRoutes");
 const logger = require("./middleware/logger");  //import logger middleware
+const errorHandler = require("./middleware/errorHandler");
+const AppError = require("./utils/AppError");
 
 const app = express();     // Create an Express application
 
@@ -14,10 +16,6 @@ const PORT = 3000;    //Define the port
 app.use(logger);  // Use the logger middleware for all routes
 app.use(express.json()); //parses json request bodies
 
-// Start server
-app.listen(PORT, () => {                      //This starts our Express server.
-  console.log(`Server running on port ${PORT}`);
-});
 
 app.use("/api/stocks", stockRoutes);
 
@@ -30,4 +28,21 @@ app.get("/api/health", (req, res) => {
     status: "success",
     message: "StockSense AI backend is healthy"
   });
+});
+
+// Handle unknown routes
+//The unknown-route handler must come after the valid routes, 
+// otherwise it could intercept requests before they reach the correct handler.
+app.use((req, res, next) => {
+  next(
+    new AppError(`Route ${req.originalUrl} not found`, 404)
+  );
+});
+
+// Error-handling middleware must come after routes
+app.use(errorHandler);
+
+// Start server
+app.listen(PORT, () => {                      //This starts our Express server.
+  console.log(`Server running on port ${PORT}`);
 });
