@@ -1,6 +1,7 @@
 const express = require("express");
 
 const router = express.Router();
+const AppError = require("../utils/AppError");
 
 const stocks = [
   {
@@ -47,10 +48,7 @@ router.get("/:symbol", (req, res) => {
   );
 
   if (!stock) {
-    return res.status(404).json({
-      status: "error",
-      message: "Stock not found"
-    });
+    return next(new AppError("Stock not found", 404));
   }
 
   res.status(200).json({
