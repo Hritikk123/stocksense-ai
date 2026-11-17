@@ -4,15 +4,16 @@
   "description": "Backend service for StockSense AI",
   "main": "src/server.js",
   "scripts": {
-  "start": "node src/server.js",
-  "dev": "nodemon src/server.js",
-  "validate": "npm run"
+    "start": "node src/server.js",
+    "dev": "nodemon src/server.js",
+    "validate": "npm run"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
+    "dotenv": "^18.0.10",
     "express": "^5.3.0"
   },
   "devDependencies": {

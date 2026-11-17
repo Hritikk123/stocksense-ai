@@ -1,3 +1,5 @@
+
+const { PORT, NODE_ENV, APP_NAME } = require("./config/env");
 const express = require("express");  //import express
 const stockRoutes = require("./routes/stockRoutes");
 const logger = require("./middleware/logger");  //import logger middleware
@@ -6,7 +8,7 @@ const AppError = require("./utils/AppError");
 
 const app = express();     // Create an Express application
 
-const PORT = 3000;    //Define the port
+//const PORT = 3000;    //Define the port
 
 // Basic API route
 // app.get("/", (req, res) => {               //Create an API route
@@ -16,17 +18,17 @@ const PORT = 3000;    //Define the port
 app.use(logger);  // Use the logger middleware for all routes
 app.use(express.json()); //parses json request bodies
 
-
 app.use("/api/stocks", stockRoutes);
 
 app.get("/", (req, res) => {
-  res.send("Welcome to StockSense AI Backend!");
+  res.send(`Welcome to ${APP_NAME} Backend!`);
 });
 
 app.get("/api/health", (req, res) => {
   res.json({
     status: "success",
-    message: "StockSense AI backend is healthy"
+    message: `${APP_NAME} backend is healthy`,
+    environment: NODE_ENV
   });
 });
 
@@ -45,4 +47,5 @@ app.use(errorHandler);
 // Start server
 app.listen(PORT, () => {                      //This starts our Express server.
   console.log(`Server running on port ${PORT}`);
+  console.log(`Environment: ${NODE_ENV}`);
 });
