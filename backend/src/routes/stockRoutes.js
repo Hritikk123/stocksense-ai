@@ -1,3 +1,4 @@
+
 const express = require("express");
 
 const router = express.Router();
@@ -42,7 +43,7 @@ router.get("/", (req, res) => {
 });
 
 // Get stock by symbol
-router.get("/:symbol", (req, res) => {
+router.get("/:symbol", (req, res, next) => {
   const stock = stocks.find(
     (item) => item.symbol === req.params.symbol.toUpperCase()
   );
@@ -59,19 +60,36 @@ router.get("/:symbol", (req, res) => {
 
 //middleware to 
 // Add a new stock
-router.post("/", (req, res) => {
+router.post("/", (req, res, next) => {
   const { symbol, companyName, price } = req.body;
 
   // Basic validation
-  if (!symbol || !companyName || price === undefined) {
-    return res.status(400).json({
-      status: "error",
-      message: "Please provide symbol, companyName and price"
-    });
+  if (
+    !symbol ||
+    typeof symbol !== "string" ||
+    !companyName ||
+    typeof companyName !== "string" ||
+    typeof price !== "number" ||
+    !Number.isFinite(price) ||
+    price <= 0
+  ) {
+    return next(
+      new AppError("Please provide valid stock details", 400)
+    );
+  }
+
+  const normalizedSymbol = symbol.toUpperCase();
+
+  const existingStock = stocks.find(
+    (stock) => stock.symbol === normalizedSymbol
+  );
+
+  if (existingStock) {
+    return next(new AppError("Stock already exists", 409));
   }
 
   const newStock = {
-    symbol: symbol.toUpperCase(),
+    symbol: normalizedSymbol,
     companyName,
     price
   };
@@ -86,25 +104,27 @@ router.post("/", (req, res) => {
 });
 
 // Replace an existing stock PUT
-router.put("/:symbol", (req, res) => {
+router.put("/:symbol", (req, res, next) => {
   const stockIndex = stocks.findIndex(
     (item) => item.symbol === req.params.symbol.toUpperCase()
   );
 
   if (stockIndex === -1) {
-    return res.status(404).json({
-      status: "error",
-      message: "Stock not found"
-    });
+    return next(new AppError("Stock not found", 404));
   }
 
   const { companyName, price } = req.body;
 
-  if (!companyName || price === undefined) {
-    return res.status(400).json({
-      status: "error",
-      message: "Please provide companyName and price"
-    });
+  if (
+    !companyName ||
+    typeof companyName !== "string" ||
+    typeof price !== "number" ||
+    !Number.isFinite(price) ||
+    price <= 0
+  ) {
+    return next(
+      new AppError("Please provide valid companyName and price", 400)
+    );
   }
 
   stocks[stockIndex] = {
@@ -121,25 +141,35 @@ router.put("/:symbol", (req, res) => {
 });
 
 // Partially update an existing stock PATCH
-router.patch("/:symbol", (req, res) => {
+router.patch("/:symbol", (req, res, next) => {
   const stock = stocks.find(
     (item) => item.symbol === req.params.symbol.toUpperCase()
   );
 
   if (!stock) {
-    return res.status(404).json({
-      status: "error",
-      message: "Stock not found"
-    });
+    return next(new AppError("Stock not found", 404));
   }
 
   const { companyName, price } = req.body;
 
   if (companyName === undefined && price === undefined) {
-    return res.status(400).json({
-      status: "error",
-      message: "Please provide at least one field to update"
-    });
+    return next(
+      new AppError("Please provide at least one field to update", 400)
+    );
+  }
+
+  if (
+    companyName !== undefined &&
+    (typeof companyName !== "string" || !companyName.trim())
+  ) {
+    return next(new AppError("Please provide a valid companyName", 400));
+  }
+
+  if (
+    price !== undefined &&
+    (typeof price !== "number" || !Number.isFinite(price) || price <= 0)
+  ) {
+    return next(new AppError("Price must be a positive number", 400));
   }
 
   if (companyName !== undefined) {
@@ -158,16 +188,13 @@ router.patch("/:symbol", (req, res) => {
 });
 
 // Delete an existing stock DELETE
-router.delete("/:symbol", (req, res) => {
+router.delete("/:symbol", (req, res, next) => {
   const stockIndex = stocks.findIndex(
     (item) => item.symbol === req.params.symbol.toUpperCase()
   );
 
   if (stockIndex === -1) {
-    return res.status(404).json({
-      status: "error",
-      message: "Stock not found"
-    });
+    return next(new AppError("Stock not found", 404));
   }
 
   const deletedStock = stocks.splice(stockIndex, 1);
