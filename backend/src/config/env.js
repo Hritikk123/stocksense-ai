@@ -7,8 +7,11 @@ const NODE_ENV = process.env.NODE_ENV || "development"; //This tells your applic
 
 const APP_NAME = process.env.APP_NAME || "StockSense AI";
 
+const MONGO_URI = process.env.MONGO_URI;
+
 module.exports = {  //This allows other files to import these values without reading .env themselves.
   PORT,
   NODE_ENV,
-  APP_NAME
+  APP_NAME,
+  MONGO_URI
 };

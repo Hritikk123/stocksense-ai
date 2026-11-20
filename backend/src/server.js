@@ -6,6 +6,7 @@ const logger = require("./middleware/logger");  //import logger middleware
 const errorHandler = require("./middleware/errorHandler");
 const AppError = require("./utils/AppError");
 const externalApiRoutes = require("./routes/externalApiRoutes");
+const connectDB = require("./config/database");
 
 const app = express();     // Create an Express application
 
@@ -47,7 +48,17 @@ app.use((req, res, next) => {
 app.use(errorHandler);
 
 // Start server
-app.listen(PORT, () => {                      //This starts our Express server.
-  console.log(`Server running on port ${PORT}`);
-  console.log(`Environment: ${NODE_ENV}`);
-});
+const startServer = async () => {
+  try {
+    await connectDB();
+
+    app.listen(PORT, () => {
+      console.log(`Server running on port ${PORT}`);
+      console.log(`Environment: ${NODE_ENV}`);
+    });
+  } catch (error) {
+    console.error("Failed to start server:", error.message);
+  }
+};
+
+startServer();
