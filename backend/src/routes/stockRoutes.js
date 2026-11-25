@@ -2,57 +2,34 @@ const express = require("express");
 const Stock = require("../models/Stock");
 const AppError = require("../utils/AppError");
 const catchAsync = require("../utils/catchAsync");
+const {
+  getAllStocks,
+  getStockBySymbol,
+  createStock,
+  updateStock,
+  updateStockFields,
+  deleteStock
+} = require("../controllers/stockController");
 
 const router = express.Router();
 
-// GET all stocks with optional search
-router.get(
-  "/",
-  catchAsync(async (req, res) => {
-    const { search } = req.query;
-
-    let query = {};
-
-    // Optional search by stock symbol
-    if (search) {
-      query.symbol = {
-        $regex: search,
-        $options: "i"
-      };
-    }
-
-    const stocks = await Stock.find(query);
-
-    res.status(200).json({
-      status: "success",
-      results: stocks.length,
-      data: {
-        stocks
-      }
-    });
-  })
-);
+// GET all stocks
+router.get("/", catchAsync(getAllStocks));
 
 // GET stock by symbol
-router.get(
-  "/:symbol",
-  catchAsync(async (req, res, next) => {
-    const stock = await Stock.findOne({
-      symbol: req.params.symbol.toUpperCase()
-    });
+router.get("/:symbol", catchAsync(getStockBySymbol));
 
-    if (!stock) {
-      return next(new AppError("Stock not found", 404));
-    }
+// CREATE stock
+router.post("/", catchAsync(createStock));
 
-    res.status(200).json({
-      status: "success",
-      data: {
-        stock
-      }
-    });
-  })
-);
+// REPLACE stock
+router.put("/:symbol", catchAsync(updateStock));
+
+// UPDATE stock fields
+router.patch("/:symbol", catchAsync(updateStockFields));
+
+// DELETE stock
+router.delete("/:symbol", catchAsync(deleteStock));
 
 // POST - Create a new stock
 router.post(
