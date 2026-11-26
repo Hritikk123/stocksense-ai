@@ -1,20 +1,11 @@
-const Stock = require("../models/Stock");
-const AppError = require("../utils/AppError");
 
-// Get all stocks with optional search
+const stockService = require("../services/stockService");
+
+// Get all stocks
 const getAllStocks = async (req, res) => {
-  const { search } = req.query;
-
-  const query = {};
-
-  if (search) {
-    query.symbol = {
-      $regex: search,
-      $options: "i"
-    };
-  }
-
-  const stocks = await Stock.find(query);
+  const stocks = await stockService.getAllStocks(
+    req.query.search
+  );
 
   res.status(200).json({
     status: "success",
@@ -26,14 +17,10 @@ const getAllStocks = async (req, res) => {
 };
 
 // Get stock by symbol
-const getStockBySymbol = async (req, res, next) => {
-  const stock = await Stock.findOne({
-    symbol: req.params.symbol.toUpperCase()
-  });
-
-  if (!stock) {
-    return next(new AppError("Stock not found", 404));
-  }
+const getStockBySymbol = async (req, res) => {
+  const stock = await stockService.getStockBySymbol(
+    req.params.symbol
+  );
 
   res.status(200).json({
     status: "success",
@@ -43,8 +30,9 @@ const getStockBySymbol = async (req, res, next) => {
   });
 };
 
+// Create stock
 const createStock = async (req, res) => {
-  const stock = await Stock.create(req.body);
+  const stock = await stockService.createStock(req.body);
 
   res.status(201).json({
     status: "success",
@@ -54,19 +42,12 @@ const createStock = async (req, res) => {
   });
 };
 
-const updateStock = async (req, res, next) => {
-  const stock = await Stock.findOneAndUpdate(
-    { symbol: req.params.symbol.toUpperCase() },
-    req.body,
-    {
-      new: true,
-      runValidators: true
-    }
+// Update entire stock
+const updateStock = async (req, res) => {
+  const stock = await stockService.updateStock(
+    req.params.symbol,
+    req.body
   );
-
-  if (!stock) {
-    return next(new AppError("Stock not found", 404));
-  }
 
   res.status(200).json({
     status: "success",
@@ -76,19 +57,12 @@ const updateStock = async (req, res, next) => {
   });
 };
 
-const updateStockFields = async (req, res, next) => {
-  const stock = await Stock.findOneAndUpdate(
-    { symbol: req.params.symbol.toUpperCase() },
-    req.body,
-    {
-      new: true,
-      runValidators: true
-    }
+// Update selected fields
+const updateStockFields = async (req, res) => {
+  const stock = await stockService.updateStockFields(
+    req.params.symbol,
+    req.body
   );
-
-  if (!stock) {
-    return next(new AppError("Stock not found", 404));
-  }
 
   res.status(200).json({
     status: "success",
@@ -98,14 +72,9 @@ const updateStockFields = async (req, res, next) => {
   });
 };
 
-const deleteStock = async (req, res, next) => {
-  const stock = await Stock.findOneAndDelete({
-    symbol: req.params.symbol.toUpperCase()
-  });
-
-  if (!stock) {
-    return next(new AppError("Stock not found", 404));
-  }
+// Delete stock
+const deleteStock = async (req, res) => {
+  await stockService.deleteStock(req.params.symbol);
 
   res.status(204).send();
 };
