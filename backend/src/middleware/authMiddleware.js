@@ -7,12 +7,10 @@ const catchAsync = require("../utils/catchAsync");
 
 const { JWT_SECRET } = require("../config/env");
 
-// Protect routes: only authenticated users can continue
+// Authentication: verify that the user is logged in
 const protect = catchAsync(async (req, res, next) => {
-  // 1. Read the Authorization header
   const authHeader = req.headers.authorization;
 
-  // 2. Check that the header contains a Bearer token
   if (!authHeader || !authHeader.startsWith("Bearer ")) {
     throw new AppError(
       "You are not logged in. Please provide a token.",
@@ -20,23 +18,23 @@ const protect = catchAsync(async (req, res, next) => {
     );
   }
 
-  // 3. Extract the token
   const token = authHeader.split(" ")[1];
 
   if (!token) {
     throw new AppError("Invalid authorization header", 401);
   }
 
-  // 4. Verify the token's signature and expiration
   let decodedToken;
 
   try {
     decodedToken = jwt.verify(token, JWT_SECRET);
   } catch (error) {
-    throw new AppError("Invalid or expired token. Please log in again.", 401);
+    throw new AppError(
+      "Invalid or expired token. Please log in again.",
+      401
+    );
   }
 
-  // 5. Find the user whose ID is stored in the token
   const currentUser = await User.findById(decodedToken.sub);
 
   if (!currentUser) {
@@ -46,17 +44,32 @@ const protect = catchAsync(async (req, res, next) => {
     );
   }
 
-  // 6. Check whether the account is still active
   if (!currentUser.active) {
     throw new AppError("Your account is inactive.", 403);
   }
 
-  // 7. Make the authenticated user available to later middleware/controllers
   req.user = currentUser;
 
   next();
 });
 
+// Authorization: check whether the user has the required role
+const restrictTo = (...roles) => {    //The ...roles syntax is called the rest parameter. It allows us to pass one or multiple permitted roles.
+  return (req, res, next) => {
+    if (!roles.includes(req.user.role)) {
+      return next(
+        new AppError(
+          "You do not have permission to perform this action.",
+          403
+        )
+      );
+    }
+
+    next();
+  };
+};
+
 module.exports = {
-  protect
+  protect,
+  restrictTo
 };
