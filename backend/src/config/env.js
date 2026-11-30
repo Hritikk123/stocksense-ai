@@ -9,9 +9,20 @@ const APP_NAME = process.env.APP_NAME || "StockSense AI";
 
 const MONGO_URI = process.env.MONGO_URI;
 
+const JWT_SECRET = process.env.JWT_SECRET;
+
+const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || "1d";
+
+if (!JWT_SECRET) {
+  throw new Error("JWT_SECRET is missing from environment variables");
+}
+
 module.exports = {  //This allows other files to import these values without reading .env themselves.
   PORT,
   NODE_ENV,
   APP_NAME,
-  MONGO_URI
+  MONGO_URI,
+  JWT_SECRET,
+  JWT_EXPIRES_IN
 };
+
