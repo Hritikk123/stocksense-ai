@@ -21,14 +21,17 @@ const {
   searchStocksValidator
 } = require("../validators/stockValidators");
 
-const { protect } = require("../middleware/authMiddleware");
+const {
+  protect,
+  restrictTo
+} = require("../middleware/authMiddleware");
 
 const router = express.Router();
 
 // All stock routes require authentication
 router.use(protect);
 
-// GET all stocks with optional search
+// GET: All authenticated users can view stocks
 router.get(
   "/",
   searchStocksValidator,
@@ -36,7 +39,7 @@ router.get(
   catchAsync(getAllStocks)
 );
 
-// GET stock by symbol
+// GET: All authenticated users can view a stock
 router.get(
   "/:symbol",
   stockSymbolValidator,
@@ -44,35 +47,39 @@ router.get(
   catchAsync(getStockBySymbol)
 );
 
-// CREATE stock
+// POST: Only admins can create stocks
 router.post(
   "/",
+  restrictTo("admin"),
   createStockValidator,
   validateRequest,
   catchAsync(createStock)
 );
 
-// PUT - Update entire stock
+// PUT: Only admins can replace/update stocks
 router.put(
   "/:symbol",
+  restrictTo("admin"),
   stockSymbolValidator,
   updateStockValidator,
   validateRequest,
   catchAsync(updateStock)
 );
 
-// PATCH - Update selected stock fields
+// PATCH: Only admins can partially update stocks
 router.patch(
   "/:symbol",
+  restrictTo("admin"),
   stockSymbolValidator,
   patchStockValidator,
   validateRequest,
   catchAsync(updateStockFields)
 );
 
-// DELETE stock
+// DELETE: Only admins can delete stocks
 router.delete(
   "/:symbol",
+  restrictTo("admin"),
   stockSymbolValidator,
   validateRequest,
   catchAsync(deleteStock)
