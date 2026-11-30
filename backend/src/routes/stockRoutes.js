@@ -21,7 +21,12 @@ const {
   searchStocksValidator
 } = require("../validators/stockValidators");
 
+const { protect } = require("../middleware/authMiddleware");
+
 const router = express.Router();
+
+// All stock routes require authentication
+router.use(protect);
 
 // GET all stocks with optional search
 router.get(
