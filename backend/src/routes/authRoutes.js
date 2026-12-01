@@ -6,7 +6,8 @@ const validateRequest = require("../middleware/validateRequest");
 
 const {
   register,
-  login
+  login,
+  getMe
 } = require("../controllers/authController");
 
 const {
@@ -14,9 +15,11 @@ const {
   loginValidator
 } = require("../validators/authValidators");
 
+const { protect } = require("../middleware/authMiddleware");
+
 const router = express.Router();
 
-// Register
+// Register a new user
 router.post(
   "/register",
   registerValidator,
@@ -24,12 +27,20 @@ router.post(
   catchAsync(register)
 );
 
-// Login
+// Login an existing user
 router.post(
   "/login",
   loginValidator,
   validateRequest,
   catchAsync(login)
+);
+
+// Get currently logged-in user
+// This route requires a valid JWT
+router.get(
+  "/me",
+  protect,
+  catchAsync(getMe)
 );
 
 module.exports = router;

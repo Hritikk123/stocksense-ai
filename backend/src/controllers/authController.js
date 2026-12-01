@@ -30,7 +30,27 @@ const login = async (req, res) => {
   });
 };
 
+// Get currently logged-in user
+const getMe = async (req, res) => {
+  const user = req.user;
+
+  res.status(200).json({
+    status: "success",
+    data: {
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        active: user.active,
+        createdAt: user.createdAt
+      }
+    }
+  });
+};
+
 module.exports = {
   register,
-  login
+  login,
+  getMe
 };
