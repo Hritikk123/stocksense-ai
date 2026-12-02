@@ -13,6 +13,9 @@ const JWT_SECRET = process.env.JWT_SECRET;
 
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || "1d";
 
+const ALPHA_VANTAGE_API_KEY =
+  process.env.ALPHA_VANTAGE_API_KEY;
+
 if (!JWT_SECRET) {
   throw new Error("JWT_SECRET is missing from environment variables");
 }
@@ -23,6 +26,7 @@ module.exports = {  //This allows other files to import these values without rea
   APP_NAME,
   MONGO_URI,
   JWT_SECRET,
-  JWT_EXPIRES_IN
+  JWT_EXPIRES_IN,
+  ALPHA_VANTAGE_API_KEY
 };
 

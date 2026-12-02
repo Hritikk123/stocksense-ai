@@ -8,6 +8,7 @@ const AppError = require("./utils/AppError");
 const externalApiRoutes = require("./routes/externalApiRoutes");
 const connectDB = require("./config/database");
 const authRoutes = require("./routes/authRoutes");
+const externalStockRoutes = require("./routes/externalStockRoutes");
 
 const app = express();     // Create an Express application
 
@@ -24,6 +25,7 @@ app.use(express.json()); //parses json request bodies
 app.use("/api/stocks", stockRoutes);
 app.use("/api/external", externalApiRoutes);
 app.use("/api/auth", authRoutes);
+app.use("/api/external-stocks", externalStockRoutes);
 
 app.get("/", (req, res) => {
   res.send(`Welcome to ${APP_NAME} Backend!`);
