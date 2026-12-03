@@ -37,6 +37,8 @@ const stockSchema = new mongoose.Schema(
   }
 );
 
-const Stock = mongoose.model("Stock", stockSchema); //this creates our model
+const Stock =
+  mongoose.models.Stock ||
+  mongoose.model("Stock", stockSchema);
 
 module.exports = Stock;
