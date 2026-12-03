@@ -4,11 +4,6 @@ const axios = require("axios");
 const AppError = require("../utils/AppError");
 
 const {
-  logExternalApiSuccess,
-  logExternalApiError
-} = require("../utils/externalApiLogger");
-
-const {
   ALPHA_VANTAGE_API_KEY
 } = require("../config/env");
 
@@ -17,213 +12,199 @@ const {
   setCache
 } = require("./cacheService");
 
+const {
+  logExternalApiSuccess,
+  logExternalApiError
+} = require("../utils/externalApiLogger");
+
 const ALPHA_VANTAGE_URL = "https://www.alphavantage.co/query";
 
-// Send a request to Alpha Vantage
-const callAlphaVantage = async (params) => {
-  if (!ALPHA_VANTAGE_API_KEY) {
-    throw new AppError(
-      "Alpha Vantage API key is not configured.",
-      500
-    );
+// Factory function: allows dependencies to be replaced during testing
+const createExternalStockService = ({
+  httpClient = axios,
+  cache = { get: getCache, set: setCache },
+  apiKey = ALPHA_VANTAGE_API_KEY,
+  logger = {
+    success: logExternalApiSuccess,
+    error: logExternalApiError
   }
+} = {}) => {
 
-  try {
-    const response = await axios.get(ALPHA_VANTAGE_URL, {
-      params: {
-        ...params,
-        apikey: ALPHA_VANTAGE_API_KEY
-      },
-      timeout: 10000
-    });
-
-    const data = response.data;
-
-logExternalApiSuccess(
-  "Alpha Vantage",
-  params.function,
-  {
-    symbol: params.symbol || null
-  }
-);
-
-    // Check for invalid API requests
-    if (data["Error Message"]) {
+  // Common Alpha Vantage request function
+  const callAlphaVantage = async (params) => {
+    if (!apiKey) {
       throw new AppError(
-        "Invalid stock symbol or API request.",
-        400
+        "Alpha Vantage API key is not configured.",
+        500
       );
     }
 
-    // Check for provider messages and quota restrictions
-    if (data.Note || data.Information) {
-      const providerMessage = data.Note || data.Information;
+    try {
+      const response = await httpClient.get(ALPHA_VANTAGE_URL, {
+        params: {
+          ...params,
+          apikey: apiKey
+        },
+        timeout: 10000
+      });
 
-      const isRateLimitMessage =
-        /rate limit|call frequency|requests per day|standard API call frequency/i
-          .test(providerMessage);
+      const data = response.data;
 
-      if (isRateLimitMessage) {
+      if (data["Error Message"]) {
         throw new AppError(
-          "Alpha Vantage request limit reached. Please try again later.",
-          429
+          "Invalid stock symbol or API request.",
+          400
+        );
+      }
+
+      if (data.Note || data.Information) {
+        const providerMessage = data.Note || data.Information;
+
+        const isRateLimitMessage =
+          /rate limit|call frequency|requests per day|standard API call frequency/i
+            .test(providerMessage);
+
+        if (isRateLimitMessage) {
+          throw new AppError(
+            "Alpha Vantage request limit reached. Please try again later.",
+            429
+          );
+        }
+
+        throw new AppError(
+          "Alpha Vantage could not process the request.",
+          502
+        );
+      }
+
+      logger.success("Alpha Vantage", params.function, {
+        symbol: params.symbol || null
+      });
+
+      return data;
+    } catch (error) {
+      if (error instanceof AppError) {
+        throw error;
+      }
+
+      logger.error("Alpha Vantage", params.function, error);
+
+      if (error.code === "ECONNABORTED") {
+        throw new AppError(
+          "External stock data request timed out.",
+          504
+        );
+      }
+
+      if (error.response) {
+        throw new AppError(
+          "External stock data provider returned an error.",
+          502
         );
       }
 
       throw new AppError(
-        "Alpha Vantage could not process the request. Check provider access and API configuration.",
+        "Unable to connect to the external stock data provider.",
+        502
+      );
+    }
+  };
+
+  // Search for stocks
+  const searchStocks = async (keywords) => {
+    const normalizedKeywords = keywords.trim().toLowerCase();
+    const cacheKey = `stock-search:${normalizedKeywords}`;
+
+    const cachedData = cache.get(cacheKey);
+
+    if (cachedData) {
+      return {
+        ...cachedData,
+        cacheStatus: "HIT"
+      };
+    }
+
+    const data = await callAlphaVantage({
+      function: "SYMBOL_SEARCH",
+      keywords: normalizedKeywords
+    });
+
+    const matches = data.bestMatches;
+
+    if (!Array.isArray(matches)) {
+      throw new AppError(
+        "Unexpected stock search response from provider.",
         502
       );
     }
 
-    return data;
-  } catch (error) {
-    // Preserve application errors
-    if (error instanceof AppError) {
-      throw error;
+    const stocks = matches
+      .map((stock) => ({
+        symbol: stock["1. symbol"],
+        name: stock["2. name"],
+        type: stock["3. type"],
+        region: stock["4. region"],
+        currency: stock["8. currency"],
+        matchScore: Number(stock["9. matchScore"])
+      }))
+      .filter((stock) => stock.symbol && stock.name);
+
+    const result = {
+      stocks,
+      results: stocks.length
+    };
+
+    cache.set(cacheKey, result, 86400);
+
+    return {
+      ...result,
+      cacheStatus: "MISS"
+    };
+  };
+
+  // Fetch daily stock data
+  const getDailyStockData = async (symbol) => {
+    const normalizedSymbol = symbol.trim().toUpperCase();
+    const cacheKey = `daily-stock:${normalizedSymbol}`;
+
+    const cachedData = cache.get(cacheKey);
+
+    if (cachedData) {
+      return {
+        ...cachedData,
+        cacheStatus: "HIT"
+      };
     }
 
-logExternalApiError(
-  "Alpha Vantage",
-  params.function,
-  error
-);
+    const data = await callAlphaVantage({
+      function: "TIME_SERIES_DAILY",
+      symbol: normalizedSymbol,
+      outputsize: "compact"
+    });
 
-    // Handle timeout
-    if (error.code === "ECONNABORTED") {
-      throw new AppError(
-        "External stock data request timed out.",
-        504
-      );
-    }
+    const timeSeries = data["Time Series (Daily)"];
 
-    // Handle provider HTTP errors
-    if (error.response) {
+    if (
+      !timeSeries ||
+      typeof timeSeries !== "object" ||
+      Array.isArray(timeSeries)
+    ) {
       throw new AppError(
-        "External stock data provider returned an error.",
+        "Daily stock data is missing or has an unexpected format.",
         502
       );
     }
 
-    // Handle network errors
-    throw new AppError(
-      "Unable to connect to the external stock data provider.",
-      502
-    );
-  }
-};
-
-// Search stocks by company name or symbol
-const searchStocks = async (keywords) => {
-  const normalizedKeywords = keywords.trim().toLowerCase();
-  const cacheKey = `stock-search:${normalizedKeywords}`;
-
-  // Return cached results when available
-  const cachedData = getCache(cacheKey);
-
-  if (cachedData) {
-    return {
-      ...cachedData,
-      cacheStatus: "HIT"
-    };
-  }
-
-  const data = await callAlphaVantage({
-    function: "SYMBOL_SEARCH",
-    keywords: normalizedKeywords
-  });
-
-  const matches = data.bestMatches;
-
-  if (!Array.isArray(matches)) {
-    throw new AppError(
-      "Unexpected stock search response from provider.",
-      502
-    );
-  }
-
-  const stocks = matches.map((stock) => ({
-    symbol: stock["1. symbol"],
-    name: stock["2. name"],
-    type: stock["3. type"],
-    region: stock["4. region"],
-    currency: stock["8. currency"],
-    matchScore: Number(stock["9. matchScore"])
-  }));
-
-  // Remove incomplete records
-  const validStocks = stocks.filter(
-    (stock) => stock.symbol && stock.name
-  );
-
-  const result = {
-    stocks: validStocks,
-    results: validStocks.length
-  };
-
-  // Cache successful search results for 24 hours
-  setCache(cacheKey, result, 86400);
-
-  return {
-    ...result,
-    cacheStatus: "MISS"
-  };
-};
-
-// Fetch daily stock prices
-const getDailyStockData = async (symbol) => {
-  const normalizedSymbol = symbol.trim().toUpperCase();
-  const cacheKey = `daily-stock:${normalizedSymbol}`;
-
-  // Check cache first
-  const cachedData = getCache(cacheKey);
-
-  if (cachedData) {
-    return {
-      ...cachedData,
-      cacheStatus: "HIT"
-    };
-  }
-
-  const data = await callAlphaVantage({
-    function: "TIME_SERIES_DAILY",
-    symbol: normalizedSymbol,
-    outputsize: "compact"
-  });
-
-  const timeSeries = data["Time Series (Daily)"];
-
-  if (
-    !timeSeries ||
-    typeof timeSeries !== "object" ||
-    Array.isArray(timeSeries)
-  ) {
-    throw new AppError(
-      "Daily stock data is missing or has an unexpected format.",
-      502
-    );
-  }
-
-  const prices = Object.entries(timeSeries).map(([date, values]) => {
-    const open = Number(values["1. open"]);
-    const high = Number(values["2. high"]);
-    const low = Number(values["3. low"]);
-    const close = Number(values["4. close"]);
-    const volume = Number(values["5. volume"]);
-
-    return {
+    const prices = Object.entries(timeSeries).map(([date, values]) => ({
       date,
-      open,
-      high,
-      low,
-      close,
-      volume
-    };
-  });
+      open: Number(values["1. open"]),
+      high: Number(values["2. high"]),
+      low: Number(values["3. low"]),
+      close: Number(values["4. close"]),
+      volume: Number(values["5. volume"])
+    }));
 
-  // Validate the returned price records
-  const validPrices = prices.filter((price) => {
-    return (
+    const validPrices = prices.filter((price) => (
       Number.isFinite(price.open) &&
       Number.isFinite(price.high) &&
       Number.isFinite(price.low) &&
@@ -235,34 +216,39 @@ const getDailyStockData = async (symbol) => {
       price.close > 0 &&
       price.volume >= 0 &&
       price.high >= price.low
-    );
-  });
+    ));
 
-  if (validPrices.length === 0) {
-    throw new AppError(
-      "The provider returned no valid daily stock prices.",
-      502
-    );
-  }
+    if (validPrices.length === 0) {
+      throw new AppError(
+        "The provider returned no valid daily stock prices.",
+        502
+      );
+    }
 
-  const result = {
-    symbol:
-      data["Meta Data"]?.["2. Symbol"] || normalizedSymbol,
-    lastRefreshed:
-      data["Meta Data"]?.["3. Last Refreshed"] || null,
-    data: validPrices
+    const result = {
+      symbol: data["Meta Data"]?.["2. Symbol"] || normalizedSymbol,
+      lastRefreshed: data["Meta Data"]?.["3. Last Refreshed"] || null,
+      data: validPrices
+    };
+
+    cache.set(cacheKey, result, 21600);
+
+    return {
+      ...result,
+      cacheStatus: "MISS"
+    };
   };
 
-  // Cache successful daily stock data for 6 hours
-  setCache(cacheKey, result, 21600);
-
   return {
-    ...result,
-    cacheStatus: "MISS"
+    searchStocks,
+    getDailyStockData
   };
 };
 
+// Default instance used by the real Express application
+const externalStockService = createExternalStockService();
+
 module.exports = {
-  searchStocks,
-  getDailyStockData
+  ...externalStockService,
+  createExternalStockService
 };
