@@ -1,0 +1,51 @@
+
+const express = require("express");
+
+const { NODE_ENV, APP_NAME } = require("./config/env");
+
+const stockRoutes = require("./routes/stockRoutes");
+const externalApiRoutes = require("./routes/externalApiRoutes");
+const authRoutes = require("./routes/authRoutes");
+const externalStockRoutes = require("./routes/externalStockRoutes");
+
+const logger = require("./middleware/logger");
+const errorHandler = require("./middleware/errorHandler");
+const AppError = require("./utils/AppError");
+
+const app = express();
+
+// Global middleware
+app.use(logger);
+app.use(express.json());
+
+// API routes
+app.use("/api/stocks", stockRoutes);
+app.use("/api/external", externalApiRoutes);
+app.use("/api/auth", authRoutes);
+app.use("/api/external-stocks", externalStockRoutes);
+
+// Root route
+app.get("/", (req, res) => {
+  res.send(`Welcome to ${APP_NAME} Backend!`);
+});
+
+// Health check
+app.get("/api/health", (req, res) => {
+  res.json({
+    status: "success",
+    message: `${APP_NAME} backend is healthy`,
+    environment: NODE_ENV
+  });
+});
+
+// Handle unknown routes
+app.use((req, res, next) => {
+  next(
+    new AppError(`Route ${req.originalUrl} not found`, 404)
+  );
+});
+
+// Global error handler
+app.use(errorHandler);
+
+module.exports = app;
