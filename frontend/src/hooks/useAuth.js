@@ -25,8 +25,7 @@ export const useLogin = () => {
     mutationFn: loginUser,
 
     onSuccess: (response) => {
-      // Support both { token } and { data: { token } }
-      const result = response.data ?? response;
+      const result = response?.data ?? response;
 
       if (!result.token) {
         throw new Error("Login response did not contain a token");
@@ -34,9 +33,10 @@ export const useLogin = () => {
 
       setToken(result.token);
 
-      if (result.user) {
-        queryClient.setQueryData(["currentUser"], result.user);
-      }
+      queryClient.setQueryData(
+        ["currentUser"],
+        result.user ?? null
+      );
 
       queryClient.invalidateQueries({
         queryKey: ["currentUser"],
@@ -52,7 +52,7 @@ export const useRegister = () => {
   });
 };
 
-// Get current user
+// Get currently authenticated user
 export const useCurrentUser = () => {
   return useQuery({
     queryKey: ["currentUser"],
@@ -68,7 +68,6 @@ export const useLogout = () => {
 
   return () => {
     removeToken();
-
     queryClient.clear();
   };
 };
