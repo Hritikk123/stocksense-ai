@@ -1,9 +1,32 @@
 
 import { Navigate, Outlet } from "react-router-dom";
-import { hasToken } from "../utils/tokenStorage";
+import {
+  Box,
+  CircularProgress,
+} from "@mui/material";
+
+import { useAuthContext } from "../hooks/useAuthContext";
 
 const ProtectedRoute = () => {
-  if (!hasToken()) {
+  const {
+    isAuthenticated,
+    isLoading,
+  } = useAuthContext();
+
+  if (isLoading) {
+    return (
+      <Box
+        minHeight="100vh"
+        display="flex"
+        alignItems="center"
+        justifyContent="center"
+      >
+        <CircularProgress />
+      </Box>
+    );
+  }
+
+  if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
   }
 
