@@ -1,4 +1,3 @@
-
 import {
   BrowserRouter,
   Navigate,
@@ -10,7 +9,12 @@ import HomePage from "../pages/HomePage";
 import LoginPage from "../pages/LoginPage";
 import RegisterPage from "../pages/RegisterPage";
 import DashboardPage from "../pages/DashboardPage";
+import StocksPage from "../pages/StocksPage";
+import WatchlistPage from "../pages/WatchlistPage";
+import SettingsPage from "../pages/SettingsPage";
 import AdminPage from "../pages/AdminPage";
+
+import AppLayout from "../components/layout/AppLayout";
 
 import ProtectedRoute from "./ProtectedRoute";
 import PublicOnlyRoute from "./PublicOnlyRoute";
@@ -20,33 +24,33 @@ const AppRouter = () => {
   return (
     <BrowserRouter>
       <Routes>
-        {/* Public home page */}
         <Route path="/" element={<HomePage />} />
 
-        {/* Routes for unauthenticated users */}
         <Route element={<PublicOnlyRoute />}>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
         </Route>
 
-        {/* Routes for authenticated users */}
         <Route element={<ProtectedRoute />}>
-          <Route
-            path="/dashboard"
-            element={<DashboardPage />}
-          />
+          <Route element={<AppLayout />}>
+            <Route
+              path="/dashboard"
+              element={<DashboardPage />}
+            />
 
-          {/* Admin-only routes */}
-          <Route element={<RoleBasedRoute allowedRoles={["admin"]} />}>
-            <Route path="/admin" element={<AdminPage />} />
+            <Route path="/stocks" element={<StocksPage />} />
+
+            <Route path="/watchlist" element={<WatchlistPage />} />
+
+            <Route path="/settings" element={<SettingsPage />} />
+
+            <Route element={<RoleBasedRoute allowedRoles={["admin"]} />}>
+              <Route path="/admin" element={<AdminPage />} />
+            </Route>
           </Route>
         </Route>
 
-        {/* Unknown routes */}
-        <Route
-          path="*"
-          element={<Navigate to="/" replace />}
-        />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>
   );
