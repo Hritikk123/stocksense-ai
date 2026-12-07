@@ -3,33 +3,29 @@ const axios = require("axios");
 
 const AppError = require("../utils/AppError");
 
-const {
-  ALPHA_VANTAGE_API_KEY
-} = require("../config/env");
+const { ALPHA_VANTAGE_API_KEY } = require("../config/env");
 
 const {
   getCache,
-  setCache
+  setCache,
 } = require("./cacheService");
 
 const {
   logExternalApiSuccess,
-  logExternalApiError
+  logExternalApiError,
 } = require("../utils/externalApiLogger");
 
 const ALPHA_VANTAGE_URL = "https://www.alphavantage.co/query";
 
-// Factory function: allows dependencies to be replaced during testing
 const createExternalStockService = ({
   httpClient = axios,
   cache = { get: getCache, set: setCache },
   apiKey = ALPHA_VANTAGE_API_KEY,
   logger = {
     success: logExternalApiSuccess,
-    error: logExternalApiError
-  }
+    error: logExternalApiError,
+  },
 } = {}) => {
-
   // Common Alpha Vantage request function
   const callAlphaVantage = async (params) => {
     if (!apiKey) {
@@ -43,9 +39,9 @@ const createExternalStockService = ({
       const response = await httpClient.get(ALPHA_VANTAGE_URL, {
         params: {
           ...params,
-          apikey: apiKey
+          apikey: apiKey,
         },
-        timeout: 10000
+        timeout: 10000,
       });
 
       const data = response.data;
@@ -61,8 +57,9 @@ const createExternalStockService = ({
         const providerMessage = data.Note || data.Information;
 
         const isRateLimitMessage =
-          /rate limit|call frequency|requests per day|standard API call frequency/i
-            .test(providerMessage);
+          /rate limit|call frequency|requests per day|standard API call frequency/i.test(
+            providerMessage
+          );
 
         if (isRateLimitMessage) {
           throw new AppError(
@@ -78,7 +75,7 @@ const createExternalStockService = ({
       }
 
       logger.success("Alpha Vantage", params.function, {
-        symbol: params.symbol || null
+        symbol: params.symbol || null,
       });
 
       return data;
@@ -120,13 +117,13 @@ const createExternalStockService = ({
     if (cachedData) {
       return {
         ...cachedData,
-        cacheStatus: "HIT"
+        cacheStatus: "HIT",
       };
     }
 
     const data = await callAlphaVantage({
       function: "SYMBOL_SEARCH",
-      keywords: normalizedKeywords
+      keywords: normalizedKeywords,
     });
 
     const matches = data.bestMatches;
@@ -145,24 +142,25 @@ const createExternalStockService = ({
         type: stock["3. type"],
         region: stock["4. region"],
         currency: stock["8. currency"],
-        matchScore: Number(stock["9. matchScore"])
+        matchScore: Number(stock["9. matchScore"]),
       }))
       .filter((stock) => stock.symbol && stock.name);
 
     const result = {
       stocks,
-      results: stocks.length
+      results: stocks.length,
     };
 
     cache.set(cacheKey, result, 86400);
 
     return {
       ...result,
-      cacheStatus: "MISS"
+      cacheStatus: "MISS",
     };
   };
 
-  // Fetch daily stock data
+  // Fetch daily data for a stock.
+  // If an unqualified symbol is rejected, try its BSE symbol.
   const getDailyStockData = async (symbol) => {
     const normalizedSymbol = symbol.trim().toUpperCase();
     const cacheKey = `daily-stock:${normalizedSymbol}`;
@@ -172,15 +170,36 @@ const createExternalStockService = ({
     if (cachedData) {
       return {
         ...cachedData,
-        cacheStatus: "HIT"
+        cacheStatus: "HIT",
       };
     }
 
-    const data = await callAlphaVantage({
-      function: "TIME_SERIES_DAILY",
-      symbol: normalizedSymbol,
-      outputsize: "compact"
-    });
+    let providerSymbol = normalizedSymbol;
+    let data;
+
+    try {
+      data = await callAlphaVantage({
+        function: "TIME_SERIES_DAILY",
+        symbol: providerSymbol,
+        outputsize: "compact",
+      });
+    } catch (error) {
+      const canTryBSE =
+        error.statusCode === 400 &&
+        !normalizedSymbol.includes(".");
+
+      if (!canTryBSE) {
+        throw error;
+      }
+
+      providerSymbol = `${normalizedSymbol}.BSE`;
+
+      data = await callAlphaVantage({
+        function: "TIME_SERIES_DAILY",
+        symbol: providerSymbol,
+        outputsize: "compact",
+      });
+    }
 
     const timeSeries = data["Time Series (Daily)"];
 
@@ -195,28 +214,31 @@ const createExternalStockService = ({
       );
     }
 
-    const prices = Object.entries(timeSeries).map(([date, values]) => ({
-      date,
-      open: Number(values["1. open"]),
-      high: Number(values["2. high"]),
-      low: Number(values["3. low"]),
-      close: Number(values["4. close"]),
-      volume: Number(values["5. volume"])
-    }));
+    const prices = Object.entries(timeSeries).map(
+      ([date, values]) => ({
+        date,
+        open: Number(values["1. open"]),
+        high: Number(values["2. high"]),
+        low: Number(values["3. low"]),
+        close: Number(values["4. close"]),
+        volume: Number(values["5. volume"]),
+      })
+    );
 
-    const validPrices = prices.filter((price) => (
-      Number.isFinite(price.open) &&
-      Number.isFinite(price.high) &&
-      Number.isFinite(price.low) &&
-      Number.isFinite(price.close) &&
-      Number.isFinite(price.volume) &&
-      price.open > 0 &&
-      price.high > 0 &&
-      price.low > 0 &&
-      price.close > 0 &&
-      price.volume >= 0 &&
-      price.high >= price.low
-    ));
+    const validPrices = prices.filter(
+      (price) =>
+        Number.isFinite(price.open) &&
+        Number.isFinite(price.high) &&
+        Number.isFinite(price.low) &&
+        Number.isFinite(price.close) &&
+        Number.isFinite(price.volume) &&
+        price.open > 0 &&
+        price.high > 0 &&
+        price.low > 0 &&
+        price.close > 0 &&
+        price.volume >= 0 &&
+        price.high >= price.low
+    );
 
     if (validPrices.length === 0) {
       throw new AppError(
@@ -226,22 +248,25 @@ const createExternalStockService = ({
     }
 
     const result = {
-      symbol: data["Meta Data"]?.["2. Symbol"] || normalizedSymbol,
-      lastRefreshed: data["Meta Data"]?.["3. Last Refreshed"] || null,
-      data: validPrices
+      symbol:
+        data["Meta Data"]?.["2. Symbol"] || providerSymbol,
+      providerSymbol,
+      lastRefreshed:
+        data["Meta Data"]?.["3. Last Refreshed"] || null,
+      data: validPrices,
     };
 
     cache.set(cacheKey, result, 21600);
 
     return {
       ...result,
-      cacheStatus: "MISS"
+      cacheStatus: "MISS",
     };
   };
 
   return {
     searchStocks,
-    getDailyStockData
+    getDailyStockData,
   };
 };
 
@@ -250,5 +275,5 @@ const externalStockService = createExternalStockService();
 
 module.exports = {
   ...externalStockService,
-  createExternalStockService
+  createExternalStockService,
 };
