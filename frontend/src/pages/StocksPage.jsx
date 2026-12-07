@@ -248,10 +248,8 @@ const StocksPage = () => {
       if (editingStock) {
         // The symbol is already present in the URL.
         // Do not send it again in the PUT request body.
-        const {
-          symbol: ignoredSymbol,
-          ...updateData
-        } = stockData;
+        const updateData = { ...stockData };
+          delete updateData.symbol;
 
         await updateStockMutation.mutateAsync({
           symbol: editingStock.symbol,
