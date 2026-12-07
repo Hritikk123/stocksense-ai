@@ -7,6 +7,8 @@ const stockRoutes = require("./routes/stockRoutes");
 const externalApiRoutes = require("./routes/externalApiRoutes");
 const authRoutes = require("./routes/authRoutes");
 const externalStockRoutes = require("./routes/externalStockRoutes");
+const watchlistRoutes = require("./routes/watchlistRoutes");
+const portfolioRoutes = require("./routes/portfolioRoutes");
 
 const logger = require("./middleware/logger");
 const errorHandler = require("./middleware/errorHandler");
@@ -23,6 +25,8 @@ app.use("/api/stocks", stockRoutes);
 app.use("/api/external", externalApiRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/external-stocks", externalStockRoutes);
+app.use("/api/watchlist", watchlistRoutes);
+app.use("/api/portfolio", portfolioRoutes);
 
 // Root route
 app.get("/", (req, res) => {
