@@ -19,6 +19,8 @@ import TrendingUpRoundedIcon from "@mui/icons-material/TrendingUpRounded";
 
 import { NavLink } from "react-router-dom";
 import { useAuthContext } from "../../hooks/useAuthContext";
+import CompareArrowsRoundedIcon from "@mui/icons-material/CompareArrowsRounded";
+import NotificationsActiveRoundedIcon from "@mui/icons-material/NotificationsActiveRounded";
 
 const drawerWidth = 250;
 
@@ -37,6 +39,16 @@ const navigationItems = [
     label: "Watchlist",
     path: "/watchlist",
     icon: <StarRoundedIcon />,
+  },
+  {
+  label: "Stock Comparison",
+  path: "/comparison",
+  icon: <CompareArrowsRoundedIcon />,
+  },
+  {
+  label: "Price Alerts",
+  path: "/price-alerts",
+  icon: <NotificationsActiveRoundedIcon />,
   },
   {
     label: "Settings",
