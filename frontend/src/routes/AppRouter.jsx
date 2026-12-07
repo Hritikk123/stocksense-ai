@@ -19,6 +19,8 @@ import AppLayout from "../components/layout/AppLayout";
 import ProtectedRoute from "./ProtectedRoute";
 import PublicOnlyRoute from "./PublicOnlyRoute";
 import RoleBasedRoute from "./RoleBasedRoute";
+import ComparisonPage from "../pages/ComparisonPage";
+import PriceAlertsPage from "../pages/PriceAlertsPage";
 
 const AppRouter = () => {
   return (
@@ -43,6 +45,10 @@ const AppRouter = () => {
             <Route path="/watchlist" element={<WatchlistPage />} />
 
             <Route path="/settings" element={<SettingsPage />} />
+
+            <Route path="/comparison" element={<ComparisonPage />} />
+
+            <Route path="price-alerts" element={<PriceAlertsPage />} />
 
             <Route element={<RoleBasedRoute allowedRoles={["admin"]} />}>
               <Route path="/admin" element={<AdminPage />} />

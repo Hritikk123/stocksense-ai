@@ -14,6 +14,8 @@ const logger = require("./middleware/logger");
 const errorHandler = require("./middleware/errorHandler");
 const AppError = require("./utils/AppError");
 
+const priceAlertRoutes = require("./routes/priceAlertRoutes");
+
 const app = express();
 
 // Global middleware
@@ -27,6 +29,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/external-stocks", externalStockRoutes);
 app.use("/api/watchlist", watchlistRoutes);
 app.use("/api/portfolio", portfolioRoutes);
+app.use("/api/price-alerts", priceAlertRoutes);
 
 // Root route
 app.get("/", (req, res) => {
