@@ -43,8 +43,14 @@ const priceAlertSchema = new mongoose.Schema(
   }
 );
 
+// Supports fetching a user's alerts by status.
 priceAlertSchema.index({ user: 1, status: 1 });
+
+// Supports fetching alerts for a particular stock and status.
 priceAlertSchema.index({ stock: 1, status: 1 });
+
+// Supports the scheduler's search for all active alerts.
+priceAlertSchema.index({ status: 1 });
 
 const PriceAlert =
   mongoose.models.PriceAlert ||

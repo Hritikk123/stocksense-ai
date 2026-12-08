@@ -18,21 +18,31 @@ const protect = catchAsync(async (req, res, next) => {
     );
   }
 
-  const token = authHeader.split(" ")[1];
+  const token = authHeader.slice(7).trim();
 
   if (!token) {
-    throw new AppError("Invalid authorization header", 401);
+    throw new AppError("Invalid authorization header.", 401);
   }
 
   let decodedToken;
 
   try {
-    decodedToken = jwt.verify(token, JWT_SECRET);
+    decodedToken = jwt.verify(token, JWT_SECRET, {
+      algorithms: ["HS256"],
+    });
   } catch (error) {
     throw new AppError(
       "Invalid or expired token. Please log in again.",
       401
     );
+  }
+
+  if (
+    !decodedToken ||
+    typeof decodedToken.sub !== "string" ||
+    !decodedToken.sub
+  ) {
+    throw new AppError("Invalid authentication token.", 401);
   }
 
   const currentUser = await User.findById(decodedToken.sub);
@@ -54,7 +64,7 @@ const protect = catchAsync(async (req, res, next) => {
 });
 
 // Authorization: check whether the user has the required role
-const restrictTo = (...roles) => {    //The ...roles syntax is called the rest parameter. It allows us to pass one or multiple permitted roles.
+const restrictTo = (...roles) => {
   return (req, res, next) => {
     if (!roles.includes(req.user.role)) {
       return next(
@@ -71,5 +81,5 @@ const restrictTo = (...roles) => {    //The ...roles syntax is called the rest p
 
 module.exports = {
   protect,
-  restrictTo
+  restrictTo,
 };
