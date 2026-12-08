@@ -15,6 +15,7 @@ const errorHandler = require("./middleware/errorHandler");
 const AppError = require("./utils/AppError");
 
 const priceAlertRoutes = require("./routes/priceAlertRoutes");
+const notificationRoutes = require("./routes/notificationRoutes");
 
 const app = express();
 
@@ -30,6 +31,7 @@ app.use("/api/external-stocks", externalStockRoutes);
 app.use("/api/watchlist", watchlistRoutes);
 app.use("/api/portfolio", portfolioRoutes);
 app.use("/api/price-alerts", priceAlertRoutes);
+app.use("/api/notifications", notificationRoutes);
 
 // Root route
 app.get("/", (req, res) => {
