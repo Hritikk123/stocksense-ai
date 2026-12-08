@@ -7,33 +7,38 @@ const notificationSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       required: true,
-      index: true,
     },
+
     type: {
       type: String,
       enum: ["price_alert"],
       required: true,
     },
+
     title: {
       type: String,
       required: true,
       trim: true,
     },
+
     message: {
       type: String,
       required: true,
       trim: true,
     },
+
     relatedAlert: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "PriceAlert",
       unique: true,
       sparse: true,
     },
+
     isRead: {
       type: Boolean,
       default: false,
     },
+
     readAt: {
       type: Date,
       default: null,
@@ -42,6 +47,7 @@ const notificationSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+// Supports fetching a user's notifications in newest-first order.
 notificationSchema.index({ user: 1, createdAt: -1 });
 
 const Notification =
