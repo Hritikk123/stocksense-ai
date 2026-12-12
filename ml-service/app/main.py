@@ -1,33 +1,22 @@
 from fastapi import FastAPI
-from pydantic import BaseModel, Field
+
+from app.api import health, portfolio
+from app.config import APP_NAME, APP_ENV
+
 
 app = FastAPI(
-    title="StockSense AI ML Service",
+    title=APP_NAME,
+    description="Machine learning and stock analysis service",
     version="1.0.0"
 )
 
-
-class StockRequest(BaseModel):
-    symbol: str = Field(min_length=1)
-    price: float = Field(gt=0)
-    quantity: int = Field(gt=0)
+app.include_router(health.router)
+app.include_router(portfolio.router)
 
 
 @app.get("/")
 def home():
     return {
-        "message": "StockSense AI ML Service is running"
-    }
-
-
-@app.post("/portfolio-analysis")
-def portfolio_analysis(stock: StockRequest):
-
-    investment_value = stock.price * stock.quantity
-
-    return {
-        "symbol": stock.symbol.upper(),
-        "price": stock.price,
-        "quantity": stock.quantity,
-        "investment_value": investment_value
+        "message": "Welcome to StockSense AI ML Service",
+        "environment": APP_ENV
     }

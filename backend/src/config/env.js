@@ -8,6 +8,7 @@ const APP_NAME = process.env.APP_NAME || "StockSense AI";
 const MONGO_URI = process.env.MONGO_URI;
 const JWT_SECRET = process.env.JWT_SECRET;
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || "1d";
+const ML_SERVICE_URL= process.env.ML_SERVICE_URL || "http://localhost:8000";
 
 const ALPHA_VANTAGE_API_KEY =
   process.env.ALPHA_VANTAGE_API_KEY;
@@ -32,4 +33,5 @@ module.exports = {
   JWT_EXPIRES_IN,
   ALPHA_VANTAGE_API_KEY,
   CORS_ORIGIN,
+  ML_SERVICE_URL
 };
