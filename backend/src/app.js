@@ -17,6 +17,7 @@ const notificationRoutes = require("./routes/notificationRoutes");
 const logger = require("./middleware/logger");
 const errorHandler = require("./middleware/errorHandler");
 const AppError = require("./utils/AppError");
+const mlRoutes = require("./routes/mlRoutes");
 
 const app = express();
 
@@ -64,6 +65,7 @@ app.use("/api/watchlist", watchlistRoutes);
 app.use("/api/portfolio", portfolioRoutes);
 app.use("/api/price-alerts", priceAlertRoutes);
 app.use("/api/notifications", notificationRoutes);
+app.use("/api/ml", mlRoutes);
 
 // 6. Root route
 app.get("/", (req, res) => {
