@@ -1,42 +1,71 @@
 
+const externalStockService = require("../services/externalStockService");
 const mlService = require("../services/mlService");
+const AppError = require("../utils/AppError");
 
-const analysePortfolio = async (req, res, next) => {
-  try {
-    const { symbol, price, quantity } = req.body;
 
-    // Basic request validation
-    if (
-      typeof symbol !== "string" ||
-      !symbol.trim() ||
-      typeof price !== "number" ||
-      !Number.isFinite(price) ||
-      price <= 0 ||
-      !Number.isInteger(quantity) ||
-      quantity <= 0
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: "Please provide a valid symbol, price and quantity",
-      });
-    }
+// Analyse a stock using historical market data.
+const analyseHistoricalStock = async (req, res) => {
+  const symbol = req.params.symbol.trim().toUpperCase();
 
-    const result = await mlService.analysePortfolio({
-      symbol: symbol.trim().toUpperCase(),
-      price,
-      quantity,
-    });
+  const smaWindow = Number(req.query.smaWindow) || 20;
 
-    return res.status(200).json({
-      success: true,
-      message: "Portfolio analysis completed",
-      data: result,
-    });
-  } catch (error) {
-    next(error);
+  if (!/^[A-Z0-9.-]{1,15}$/.test(symbol)) {
+    throw new AppError("Invalid stock symbol.", 400);
   }
+
+  if (
+    !Number.isInteger(smaWindow) ||
+    smaWindow < 2 ||
+    smaWindow > 200
+  ) {
+    throw new AppError(
+      "SMA window must be an integer between 2 and 200.",
+      400
+    );
+  }
+
+  // Fetch historical prices using our existing Alpha Vantage service.
+  const historicalData =
+    await externalStockService.getDailyStockData(symbol);
+
+  // Alpha Vantage returns newest first.
+  // Python analysis expects oldest first.
+  const orderedPrices = [...historicalData.data].reverse();
+
+  // Extract closing prices only.
+  const closingPrices = orderedPrices.map(
+    (price) => price.close
+  );
+
+  if (closingPrices.length < 3) {
+    throw new AppError(
+      "At least three historical prices are required.",
+      422
+    );
+  }
+
+  // Send the closing prices to Python.
+  const analysis = await mlService.analyseHistoricalStock({
+    symbol: historicalData.symbol,
+    prices: closingPrices,
+    smaWindow,
+  });
+
+  res.status(200).json({
+    status: "success",
+    message: "Historical stock analysis completed successfully",
+    data: {
+      symbol: historicalData.symbol,
+      providerSymbol: historicalData.providerSymbol,
+      lastRefreshed: historicalData.lastRefreshed,
+      recordsAnalysed: closingPrices.length,
+      analysis,
+    },
+  });
 };
 
+
 module.exports = {
-  analysePortfolio,
+  analyseHistoricalStock,
 };
