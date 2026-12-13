@@ -1,6 +1,7 @@
+
 from fastapi import FastAPI
 
-from app.api import health, portfolio
+from app.api import health, portfolio, stock_analysis
 from app.config import APP_NAME, APP_ENV
 
 
@@ -10,8 +11,10 @@ app = FastAPI(
     version="1.0.0"
 )
 
+
 app.include_router(health.router)
 app.include_router(portfolio.router)
+app.include_router(stock_analysis.router)
 
 
 @app.get("/")
