@@ -13,4 +13,22 @@ router.post(
   mlController.analyseHistoricalStock
 );
 
+router.post(
+  "/stocks/:symbol/prediction-dataset",
+  protect,
+  mlController.createPredictionDataset
+);
+
+router.post(
+  "/stocks/:symbol/train",
+  protect,
+  mlController.trainHistoricalStockModel
+);
+
+router.post(
+  "/stocks/:symbol/predict",
+  protect,
+  mlController.predictHistoricalStock
+);
+
 module.exports = router;
