@@ -199,11 +199,37 @@ async function predictStock({ symbol, historicalData }) {
 }
 
 
+async function getStockModelMetrics(symbol) {
+  const response = await fetch(
+    `${ML_SERVICE_URL}/stocks/${encodeURIComponent(symbol)}/model-metrics`,
+    {
+      method: "GET",
+      signal: AbortSignal.timeout(10000),
+    }
+  );
+
+  const result = await response.json();
+
+  if (!response.ok) {
+    const error = new Error(
+      result.detail || "Failed to retrieve model metrics"
+    );
+
+    error.statusCode = response.status;
+    throw error;
+  }
+
+  return result;
+}
+
+
+
 
 module.exports = {
   analysePortfolio,
   analyseHistoricalStock,
   preparePredictionDataset,
   trainStockModel,
-  predictStock
+  predictStock,
+  getStockModelMetrics
 };

@@ -1,5 +1,6 @@
 
 from pathlib import Path
+import json
 
 import joblib
 import numpy as np
@@ -16,7 +17,7 @@ from app.services.prediction_dataset_service import (
 )
 
 
-# Store trained models inside ml-service/models/
+# Store trained models and metrics inside ml-service/models/
 MODEL_DIR = Path(__file__).resolve().parents[2] / "models"
 
 
@@ -63,10 +64,10 @@ def train_stock_model(dataset_records, symbol):
     # Train the model using older historical records.
     model.fit(X_train, y_train)
 
-    # Predict the closing prices for the unseen test period.
+    # Predict closing prices for the unseen test period.
     predictions = model.predict(X_test)
 
-    # Baseline: tomorrow's close is predicted to equal today's close.
+    # Baseline: tomorrow's close equals today's close.
     baseline_predictions = X_test["close"].to_numpy()
 
     # Evaluate model and baseline.
@@ -92,19 +93,36 @@ def train_stock_model(dataset_records, symbol):
 
     model_path = MODEL_DIR / f"{safe_symbol}_linear_regression.joblib"
 
+    metrics_path = (
+        MODEL_DIR / f"{safe_symbol}_linear_regression_metrics.json"
+    )
+
+    metrics = {
+        "mae": round(float(model_mae), 4),
+        "rmse": round(model_rmse, 4),
+        "r2_score": round(float(model_r2), 4),
+        "baseline_mae": round(float(baseline_mae), 4),
+    }
+
     # Save the complete pipeline, including its scaler.
     joblib.dump(model, model_path)
 
-    return {
-        "symbol": symbol.upper(),
+    # Save training information and evaluation metrics.
+    training_metadata = {
+        "symbol": safe_symbol,
         "model_name": "Linear Regression",
         "training_records": len(X_train),
         "testing_records": len(X_test),
-        "metrics": {
-            "mae": round(float(model_mae), 4),
-            "rmse": round(model_rmse, 4),
-            "r2_score": round(float(model_r2), 4),
-            "baseline_mae": round(float(baseline_mae), 4),
-        },
+        "feature_columns": FEATURE_COLUMNS,
+        "target_column": TARGET_COLUMN,
+        "metrics": metrics,
+    }
+
+    with open(metrics_path, "w", encoding="utf-8") as file:
+        json.dump(training_metadata, file, indent=4)
+
+    return {
+        **training_metadata,
         "model_path": str(model_path),
+        "metrics_path": str(metrics_path),
     }

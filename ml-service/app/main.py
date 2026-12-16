@@ -6,6 +6,7 @@ from app.config import APP_NAME, APP_ENV
 from app.api import prediction_dataset
 from app.api import model_training
 from app.api import stock_prediction
+from app.api import model_metrics
 
 
 app = FastAPI(
@@ -21,6 +22,7 @@ app.include_router(stock_analysis.router)
 app.include_router(prediction_dataset.router)
 app.include_router(model_training.router)
 app.include_router(stock_prediction.router)
+app.include_router(model_metrics.router)
 
 
 @app.get("/")

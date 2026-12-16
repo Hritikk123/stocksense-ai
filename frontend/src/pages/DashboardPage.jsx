@@ -16,6 +16,7 @@ import AccountBalanceWalletRoundedIcon from "@mui/icons-material/AccountBalanceW
 import ShowChartRoundedIcon from "@mui/icons-material/ShowChartRounded";
 import StarRoundedIcon from "@mui/icons-material/StarRounded";
 import Inventory2RoundedIcon from "@mui/icons-material/Inventory2Rounded";
+import StockPrediction from "../components/StockPrediction";
 
 import {
   Cell,
@@ -261,6 +262,9 @@ const DashboardPage = () => {
       ) : (
         <>
           <Grid container spacing={2.5}>
+            <Grid size={{ xs: 12 }}>
+                  <StockPrediction />
+            </Grid>
             <Grid size={{ xs: 12, sm: 6, xl: 3 }}>
               <MetricCard
                 title="Portfolio Value"

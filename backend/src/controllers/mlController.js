@@ -1,13 +1,12 @@
 
 const externalStockService = require("../services/externalStockService");
 const mlService = require("../services/mlService");
+const PredictionHistory = require("../models/PredictionHistory");
 const AppError = require("../utils/AppError");
-
 
 // Analyse a stock using historical market data.
 const analyseHistoricalStock = async (req, res) => {
   const symbol = req.params.symbol.trim().toUpperCase();
-
   const smaWindow = Number(req.query.smaWindow) || 20;
 
   if (!/^[A-Z0-9.-]{1,15}$/.test(symbol)) {
@@ -25,15 +24,12 @@ const analyseHistoricalStock = async (req, res) => {
     );
   }
 
-  // Fetch historical prices using our existing Alpha Vantage service.
   const historicalData =
     await externalStockService.getDailyStockData(symbol);
 
   // Alpha Vantage returns newest first.
-  // Python analysis expects oldest first.
   const orderedPrices = [...historicalData.data].reverse();
 
-  // Extract closing prices only.
   const closingPrices = orderedPrices.map(
     (price) => price.close
   );
@@ -45,14 +41,13 @@ const analyseHistoricalStock = async (req, res) => {
     );
   }
 
-  // Send the closing prices to Python.
   const analysis = await mlService.analyseHistoricalStock({
     symbol: historicalData.symbol,
     prices: closingPrices,
     smaWindow,
   });
 
-  res.status(200).json({
+  return res.status(200).json({
     status: "success",
     message: "Historical stock analysis completed successfully",
     data: {
@@ -65,12 +60,11 @@ const analyseHistoricalStock = async (req, res) => {
   });
 };
 
-
+// Prepare a prediction dataset.
 async function createPredictionDataset(req, res, next) {
   try {
     const symbol = req.params.symbol.trim().toUpperCase();
 
-    // Fetch historical OHLCV data from Alpha Vantage.
     const historicalData =
       await externalStockService.getDailyStockData(symbol);
 
@@ -81,11 +75,8 @@ async function createPredictionDataset(req, res, next) {
       });
     }
 
-    // Alpha Vantage returns newest-first.
-    // Python needs oldest-first.
     const chronologicalData = [...historicalData.data].reverse();
 
-    // Send the complete OHLCV records to Python.
     const result = await mlService.preparePredictionDataset({
       symbol: historicalData.symbol,
       historicalData: chronologicalData,
@@ -107,12 +98,11 @@ async function createPredictionDataset(req, res, next) {
   }
 }
 
-
+// Train a historical stock prediction model.
 async function trainHistoricalStockModel(req, res, next) {
   try {
     const symbol = req.params.symbol.trim().toUpperCase();
 
-    // Step 1: Fetch actual historical stock data.
     const historicalData =
       await externalStockService.getDailyStockData(symbol);
 
@@ -123,16 +113,13 @@ async function trainHistoricalStockModel(req, res, next) {
       });
     }
 
-    // Step 2: Convert newest-first records into chronological order.
     const chronologicalData = [...historicalData.data].reverse();
 
-    // Step 3: Prepare the dataset using Python/Pandas.
     const preparedResult = await mlService.preparePredictionDataset({
       symbol: historicalData.symbol,
       historicalData: chronologicalData,
     });
 
-    // Step 4: Train the model using the prepared records.
     const trainingResult = await mlService.trainStockModel({
       symbol: historicalData.symbol,
       records: preparedResult.data.records,
@@ -155,6 +142,7 @@ async function trainHistoricalStockModel(req, res, next) {
   }
 }
 
+// Generate and save a stock prediction.
 async function predictHistoricalStock(req, res, next) {
   try {
     const symbol = req.params.symbol.trim().toUpperCase();
@@ -169,8 +157,6 @@ async function predictHistoricalStock(req, res, next) {
       });
     }
 
-    // Alpha Vantage returns newest-first.
-    // Python expects oldest-first.
     const chronologicalData = [...historicalData.data].reverse();
 
     const result = await mlService.predictStock({
@@ -178,14 +164,31 @@ async function predictHistoricalStock(req, res, next) {
       historicalData: chronologicalData,
     });
 
+    const prediction = result.data;
+
+    // Save prediction for the authenticated user.
+    const savedPrediction = await PredictionHistory.create({
+      user: req.user._id,
+      symbol: historicalData.symbol,
+      providerSymbol: historicalData.providerSymbol,
+      modelName: prediction.model_name,
+      latestPrice: prediction.latest_price,
+      predictedNextClose: prediction.predicted_next_close,
+      predictedChange: prediction.predicted_change,
+      predictedChangePercent: prediction.predicted_change_percent,
+      latestDataDate: prediction.latest_data_date,
+    });
+
     return res.status(200).json({
       status: "success",
-      message: "Historical stock prediction completed successfully",
+      message: "Historical stock prediction completed and saved successfully",
       data: {
         symbol: historicalData.symbol,
         providerSymbol: historicalData.providerSymbol,
         lastRefreshed: historicalData.lastRefreshed,
-        prediction: result.data,
+        prediction,
+        historyId: savedPrediction._id,
+        savedAt: savedPrediction.createdAt,
       },
     });
   } catch (error) {
@@ -193,10 +196,27 @@ async function predictHistoricalStock(req, res, next) {
   }
 }
 
+// Retrieve model evaluation metrics.
+async function getHistoricalStockModelMetrics(req, res, next) {
+  try {
+    const symbol = req.params.symbol.trim().toUpperCase();
+
+    const result = await mlService.getStockModelMetrics(symbol);
+
+    return res.status(200).json({
+      status: "success",
+      message: "Stock model metrics retrieved successfully",
+      data: result.data,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
 
 module.exports = {
   analyseHistoricalStock,
   createPredictionDataset,
   trainHistoricalStockModel,
-  predictHistoricalStock
+  predictHistoricalStock,
+  getHistoricalStockModelMetrics,
 };
