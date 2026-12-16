@@ -25,3 +25,5 @@ build/
 # Test and coverage outputs
 coverage/
 .pytest_cache/
+# Generated ML models
+ml-service/models/*.joblib
